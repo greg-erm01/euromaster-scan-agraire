@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Euromaster Scan — Activité Agraire</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            euro: {
+              navy: '#002B5C',
+              dark: '#0B1E38',
+              blue: '#004A99',
+              yellow: '#FFD100',
+              yellowHover: '#E6BC00',
+              bg: '#F4F6F9',
+              ok: '#10B981',
+              warn: '#F59E0B',
+              crit: '#EF4444'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #F4F6F9;
+      color: #0B1E38;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #E2E8F0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94A3B8;
+      border-radius: 9999px;
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #CBD5E1;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      background: #002B5C;
+      border: 3px solid #FFD100;
+      margin-top: -7px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+    }
+
+    /* SVG Wheel Hover & Pulse */
+    .wheel-node {
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .wheel-node:hover {
+      filter: brightness(1.08);
+    }
+    @keyframes pulseRing {
+      0% { stroke-opacity: 0.9; stroke-width: 3; }
+      50% { stroke-opacity: 0.3; stroke-width: 7; }
+      100% { stroke-opacity: 0.9; stroke-width: 3; }
+    }
+    .wheel-selected-ring {
+      animation: pulseRing 1.8s infinite ease-in-out;
+    }
+
+    /* Print Optimization */
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #CBD5E1 !important;
+        break-inside: avoid;
+      }
+      #tab-report {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- OCR Scanner Simulation Modal -->
+  <div id="ocr-modal" class="fixed inset-0 z-50 bg-euro-dark/80 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+      <div class="bg-euro-navy text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-camera text-euro-yellow text-lg"></i>
+          <h3 class="font-bold text-base">Euromaster Vision OCR — Flanc Pneu</h3>
+        </div>
+        <button onclick="closeOcrModal()" class="text-slate-300 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-5">
+        <!-- Simulated Camera Viewfinder -->
+        <div class="relative bg-slate-900 rounded-xl h-48 flex flex-col items-center justify-center overflow-hidden mb-4 border-2 border-euro-yellow/70">
+          <div class="absolute inset-3 border border-dashed border-euro-yellow/60 rounded-lg pointer-events-none"></div>
+          <div id="ocr-scan-line" class="absolute top-0 left-0 right-0 h-1 bg-euro-yellow shadow-[0_0_12px_#FFD100] animate-bounce"></div>
+          <i class="fa-solid fa-tire text-slate-600 text-5xl mb-2"></i>
+          <p id="ocr-status-text" class="text-xs font-mono text-euro-yellow tracking-wider uppercase text-center px-4">
+            Alignez le marquage du flanc dans le cadre...
+          </p>
+        </div>
+
+        <p class="text-xs text-slate-500 mb-3 font-medium">Sélectionnez un profil de lecture terrain simulé pour la roue active (<span id="ocr-target-wheel-label" class="font-bold text-euro-navy">AVG</span>) :</p>
+        <div class="space-y-2" id="ocr-presets-list">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="bg-euro-navy text-white shadow-lg sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="bg-euro-yellow text-euro-navy font-black px-3 py-1.5 rounded-lg text-lg tracking-tight flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-tractor"></i>
+          <span>EUROMASTER</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none">SCAN AGRAIRE</h1>
+            <span class="bg-euro-blue text-euro-yellow text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border border-euro-yellow/30">Terrain Pro v2.6</span>
+          </div>
+          <p class="text-xs text-slate-300 hidden sm:block mt-0.5">Diagnostic pneumatique agricole, basse pression IF/VF, prépondérance & bilan GNR</p>
+        </div>
+      </div>
+
+      <!-- Active Machine Quick Pill & Actions -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="hidden md:flex items-center gap-2 bg-euro-dark/70 px-3 py-1.5 rounded-xl border border-slate-700">
+          <span class="w-2.5 h-2.5 rounded-full bg-euro-yellow animate-pulse"></span>
+          <div class="text-xs">
+            <span class="text-slate-400">Engin actif :</span>
+            <span id="header-active-machine" class="font-bold text-white">John Deere 6R 185</span>
+          </div>
+        </div>
+        <button onclick="saveCurrentInspection()" class="bg-euro-yellow hover:bg-euro-yellowHover text-euro-navy font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow transition flex items-center gap-2 active:scale-95">
+          <i class="fa-solid fa-floppy-disk"></i>
+          <span>Enregistrer</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Navigation Tabs -->
+    <nav class="bg-euro-dark border-t border-slate-800 overflow-x-auto">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex space-x-1 sm:space-x-2">
+        <button onclick="switchTab('inspection')" id="nav-inspection" class="tab-btn active-tab whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-bold border-b-4 border-euro-yellow text-euro-yellow flex items-center gap-2 transition">
+          <i class="fa-solid fa-magnifying-glass-chart"></i>
+          <span>1. Inspection Véhicule</span>
+        </button>
+        <button onclick="switchTab('calculators')" id="nav-calculators" class="tab-btn whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-semibold border-b-4 border-transparent text-slate-300 hover:text-white flex items-center gap-2 transition">
+          <i class="fa-solid fa-calculator"></i>
+          <span>2. Calculateurs Experts</span>
+        </button>
+        <button onclick="switchTab('fleet')" id="nav-fleet" class="tab-btn whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-semibold border-b-4 border-transparent text-slate-300 hover:text-white flex items-center gap-2 transition">
+          <i class="fa-solid fa-warehouse"></i>
+          <span>3. Parc & Historique</span>
+          <span id="fleet-count-badge" class="bg-euro-blue text-white text-[11px] px-1.5 py-0.2 rounded-full">3</span>
+        </button>
+        <button onclick="switchTab('report')" id="nav-report" class="tab-btn whitespace-nowrap px-4 py-3 text-xs sm:text-sm font-semibold border-b-4 border-transparent text-slate-300 hover:text-white flex items-center gap-2 transition">
+          <i class="fa-solid fa-file-contract"></i>
+          <span>4. Rapport & Devis</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: INSPECTION VÉHICULE (SCHÉMA ESSIEUX & DIAGNOSTIC ROUE PAR ROUE) -->
+    <!-- ===================================================================== -->
+    <section id="tab-inspection" class="tab-panel space-y-5">
+
+      <!-- Block 1: Identification Exploitation & Engin -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-euro-navy text-euro-yellow flex items-center justify-center font-bold text-sm">
+              <i class="fa-solid fa-id-card"></i>
+            </span>
+            <div>
+              <h2 class="font-bold text-euro-navy text-base">Identification Exploitation & Machine</h2>
+              <p class="text-xs text-slate-500">Paramètres d'exploitation influençant les préconisations de pression</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500">Score Santé Global :</span>
+            <span id="global-health-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+              68 / 100 — À surveiller
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+          <!-- Client Name -->
+          <div class="lg:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Exploitation / Client</label>
+            <input type="text" id="input-client-name" oninput="updateMachineMeta()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-euro-dark focus:outline-none focus:ring-2 focus:ring-euro-navy" placeholder="Ex: SCEA des Trois Chênes" />
+          </div>
+
+          <!-- Client Type -->
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Structure Juridique</label>
+            <select id="input-client-type" onchange="updateMachineMeta()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-euro-dark bg-white focus:outline-none focus:ring-2 focus:ring-euro-navy">
+              <option value="GAEC">GAEC</option>
+              <option value="EARL">EARL</option>
+              <option value="ETA">ETA (Travaux Agri)</option>
+              <option value="CUMA">CUMA</option>
+              <option value="Exploitation individuelle">Exploitation indiv.</option>
+            </select>
+          </div>
+
+          <!-- Machine Type -->
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Type d'Engin</label>
+            <select id="input-machine-type" onchange="changeMachineType(this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy bg-slate-50 focus:outline-none focus:ring-2 focus:ring-euro-navy">
+              <option value="tracteur">Tracteur Agricole</option>
+              <option value="moissonneuse">Moissonneuse-batteuse</option>
+              <option value="remorque">Remorque / Benne / Tonne</option>
+            </select>
+          </div>
+
+          <!-- Model -->
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Marque & Modèle</label>
+            <input type="text" id="input-machine-model" oninput="updateMachineMeta()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-euro-dark focus:outline-none focus:ring-2 focus:ring-euro-navy" placeholder="Ex: John Deere 6R 185" />
+          </div>
+
+          <!-- Hours & Usage -->
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Horamètre (h)</label>
+            <input type="number" id="input-machine-hours" oninput="updateMachineMeta()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-euro-dark focus:outline-none focus:ring-2 focus:ring-euro-navy" placeholder="3450" />
+          </div>
+        </div>
+
+        <!-- Secondary Row: Usage & Configuration Options -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-3.5 pt-3.5 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Usage Dominant</label>
+            <select id="input-machine-usage" onchange="updateMachineMeta()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-euro-dark bg-white focus:outline-none focus:ring-2 focus:ring-euro-navy">
+              <option value="Mixte Champ / Route (50/50)">Mixte Champ / Route (50/50)</option>
+              <option value="Labour / Traction lourde">Labour / Traction lourde</option>
+              <option value="Transport routier intensif">Transport routier intensif</option>
+              <option value="Semis / Pulvérisation (Basse pression)">Semis / Pulvérisation (Basse pression)</option>
+              <option value="Récolte forte charge">Récolte forte charge</option>
+            </select>
+          </div>
+
+          <!-- Dynamic Sub-option (Jumelage for Tractor, Tandem/Tridem for Trailer) -->
+          <div id="machine-subconfig-container">
+            <label id="subconfig-label" class="block text-xs font-bold text-slate-600 mb-1">Configuration Essieux</label>
+            <select id="input-machine-subconfig" onchange="changeSubConfig(this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-euro-navy bg-white focus:outline-none focus:ring-2 focus:ring-euro-navy">
+              <option value="standard">Monte simple (4 roues)</option>
+              <option value="jumelage_ar">Jumelage Arrière (6 roues)</option>
+            </select>
+          </div>
+
+          <!-- Quick OCR Action Button -->
+          <div class="flex items-end">
+            <button onclick="openOcrModal()" class="w-full bg-euro-navy hover:bg-euro-blue text-white font-bold text-sm py-2 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 border border-euro-navy">
+              <i class="fa-solid fa-barcode text-euro-yellow text-base"></i>
+              <span>Scanner flanc du pneu (OCR)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Block 2: Interactive Axle Diagram (Left) + Detailed Tire Diagnostic Form (Right) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Left Column: Interactive SVG Chassis & Wheel Selector (5 cols) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-euro-navy text-base flex items-center gap-2">
+                <i class="fa-solid fa-dharmachakra text-euro-blue"></i>
+                <span>Schéma Essieux Interactif</span>
+              </h3>
+              <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">Touchez une roue</span>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Couleur selon état : <span class="text-emerald-600 font-bold">● Conforme</span> · <span class="text-amber-500 font-bold">● À surveiller</span> · <span class="text-red-600 font-bold">● Critique</span></p>
+
+            <!-- SVG Diagram Container -->
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3 flex items-center justify-center relative">
+              <svg id="vehicle-svg" viewBox="0 0 360 440" class="w-full max-w-[330px] h-auto select-none">
+                <!-- Dynamic SVG content injected by JS -->
+              </svg>
+            </div>
+          </div>
+
+          <!-- Quick Wheel Pills Bar for Mobile Accessibility -->
+          <div class="mt-4 pt-3 border-t border-slate-100">
+            <span class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Accès rapide par position :</span>
+            <div id="wheel-quick-pills" class="flex flex-wrap gap-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Selected Wheel Diagnostic Editor (7 cols) -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <!-- Wheel Header -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <div id="selected-wheel-badge" class="w-11 h-11 rounded-xl bg-euro-navy text-euro-yellow font-black text-sm flex items-center justify-center shadow">
+                AVG
+              </div>
+              <div>
+                <h3 id="selected-wheel-title" class="font-extrabold text-euro-navy text-base sm:text-lg">Essieu Avant — Roue Gauche (AVG)</h3>
+                <p id="selected-wheel-subtitle" class="text-xs text-slate-500">Essieu directeur & moteur • Relevé terrain</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyToOppositeWheel()" title="Copier les paramètres vers la roue opposée du même essieu" class="text-xs font-bold bg-slate-100 hover:bg-slate-200 text-euro-navy px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-arrows-left-right"></i>
+                <span>Symétrie essieu</span>
+              </button>
+              <span id="wheel-status-pill" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 text-amber-800">
+                À surveiller
+              </span>
+            </div>
+          </div>
+
+          <!-- Tire Identification & Technology -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Marque & Profil</label>
+              <input type="text" id="wheel-brand" oninput="updateCurrentWheel('brand', this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-euro-dark focus:ring-2 focus:ring-euro-navy focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Dimension & Indice</label>
+              <input type="text" id="wheel-size" oninput="updateCurrentWheel('size', this.value)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy focus:ring-2 focus:ring-euro-navy focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Technologie Carcasse</label>
+              <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                <button type="button" onclick="setWheelTech('STD')" id="tech-btn-STD" class="tech-btn py-1.5 rounded-lg text-xs font-bold transition">STD</button>
+                <button type="button" onclick="setWheelTech('IF')" id="tech-btn-IF" class="tech-btn py-1.5 rounded-lg text-xs font-bold transition">IF (-20%)</button>
+                <button type="button" onclick="setWheelTech('VF')" id="tech-btn-VF" class="tech-btn py-1.5 rounded-lg text-xs font-bold transition">VF (-40%)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pressures & Lug Height Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <!-- Pressure Card -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-euro-navy uppercase tracking-wide flex items-center gap-1.5">
+                  <i class="fa-solid fa-gauge-high text-euro-blue"></i> Pression (bar)
+                </span>
+                <span id="pressure-delta-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
+                  +0.60 bar (Sur-gonflé)
+                </span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 mb-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Relevée terrain</label>
+                  <input type="number" step="0.05" min="0.4" max="5.0" id="wheel-pressure-measured" oninput="updateCurrentWheel('pressureMeasured', parseFloat(this.value) || 0)" class="w-full rounded-xl border-2 border-euro-navy bg-white px-3 py-2 text-base font-black text-euro-navy focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Préconisée Champ</label>
+                  <input type="number" step="0.05" min="0.4" max="5.0" id="wheel-pressure-target" oninput="updateCurrentWheel('pressureTarget', parseFloat(this.value) || 0)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-bold text-emerald-700 focus:outline-none" />
+                </div>
+              </div>
+
+              <div id="pressure-advice-box" class="text-xs p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Risque de tassement des sols et perte d'empreinte au sol.
+              </div>
+            </div>
+
+            <!-- Lug Height / Wear Card -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-euro-navy uppercase tracking-wide flex items-center gap-1.5">
+                  <i class="fa-solid fa-layer-group text-euro-blue"></i> Hauteur Barrettes
+                </span>
+                <span id="lug-percent-badge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  72% restant
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3 mb-2">
+                <input type="range" id="wheel-lug-slider" min="0" max="70" step="1" oninput="updateCurrentWheel('lugCurrent', parseInt(this.value))" class="flex-1" />
+                <div class="flex items-center bg-white border border-slate-300 rounded-xl px-2.5 py-1.5">
+                  <input type="number" id="wheel-lug-input" min="0" max="75" oninput="updateCurrentWheel('lugCurrent', parseInt(this.value) || 0)" class="w-11 text-right font-black text-euro-navy text-base focus:outline-none" />
+                  <span class="text-xs font-bold text-slate-500 ml-1">mm</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+                <span>Hauteur neuve réf. : <strong id="lug-new-ref">58</strong> mm</span>
+                <span>Seuil alerte : <strong>15 mm (25%)</strong></span>
+              </div>
+              <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div id="lug-progress-bar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 72%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Defects Checkboxes -->
+          <div class="mb-4">
+            <label class="block text-xs font-extrabold text-euro-navy uppercase tracking-wide mb-2">
+              <i class="fa-solid fa-clipboard-check text-euro-blue mr-1"></i> État des Barrettes, Flancs & Carcasse
+            </label>
+            <div id="defects-checkbox-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Recommended Interventions -->
+          <div>
+            <label class="block text-xs font-extrabold text-euro-navy uppercase tracking-wide mb-2">
+              <i class="fa-solid fa-wrench text-euro-blue mr-1"></i> Actions & Préconisations Euromaster
+            </label>
+            <div id="actions-checkbox-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: CALCULATEURS TECHNIQUES AGRAIRES EXPERTS                       -->
+    <!-- ===================================================================== -->
+    <section id="tab-calculators" class="tab-panel hidden space-y-5">
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- Calculator 1: Prépondérance Tracteurs 4RM -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-euro-navy text-euro-yellow flex items-center justify-center font-bold">
+                  <i class="fa-solid fa-gears"></i>
+                </span>
+                <div>
+                  <h3 class="font-extrabold text-euro-navy text-base">Calculateur de Prépondérance (4RM)</h3>
+                  <p class="text-xs text-slate-500">Synchronisation mécanique pont avant / pont arrière</p>
+                </div>
+              </div>
+              <span id="prep-status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
+                Idéal (+2.4%)
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Circonférence AV (mm)</label>
+                <input type="number" id="calc-prep-circ-av" value="4790" oninput="calculatePreponderance()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+                <span class="text-[10px] text-slate-400">Ex: 600/70 R30 ≈ 4790 mm</span>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Circonférence AR (mm)</label>
+                <input type="number" id="calc-prep-circ-ar" value="6220" oninput="calculatePreponderance()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+                <span class="text-[10px] text-slate-400">Ex: 710/70 R42 ≈ 6220 mm</span>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Rapport de pont (R)</label>
+                <input type="number" step="0.001" id="calc-prep-ratio" value="1.330" oninput="calculatePreponderance()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+                <span class="text-[10px] text-slate-400">Donnée constructeur (ex: 1.330)</span>
+              </div>
+            </div>
+
+            <!-- Visual Gauge -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 mb-3">
+              <div class="flex justify-between items-end mb-2">
+                <span class="text-xs font-bold text-slate-500">Taux de prépondérance calculé :</span>
+                <span id="calc-prep-result" class="text-2xl font-black text-euro-navy">+2.43 %</span>
+              </div>
+              <!-- Gauge Bar (-3% to +8%) -->
+              <div class="relative h-5 rounded-full overflow-hidden flex border border-slate-300">
+                <div class="bg-red-500 h-full" style="width: 27.2%" title="< 0% : Freinage train avant"></div>
+                <div class="bg-amber-400 h-full" style="width: 9.1%" title="0% à +1% : Limite basse"></div>
+                <div class="bg-emerald-500 h-full" style="width: 27.3%" title="+1% à +4% : Plage optimale"></div>
+                <div class="bg-amber-400 h-full" style="width: 9.1%" title="+4% à +5% : Limite haute"></div>
+                <div class="bg-red-500 h-full" style="width: 27.3%" title="> +5% : Patinage & usure AV"></div>
+                <!-- Needle -->
+                <div id="calc-prep-needle" class="absolute top-0 bottom-0 w-1.5 bg-euro-dark border-x border-white shadow transition-all duration-300" style="left: 49%"></div>
+              </div>
+              <div class="flex justify-between text-[10px] font-bold text-slate-500 mt-1">
+                <span>-3% (Freinage)</span>
+                <span class="text-emerald-700">+1% à +4% (Idéal)</span>
+                <span>+8% (Ripage)</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="calc-prep-comment" class="text-xs p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+            <strong>Diagnostic :</strong> Prépondérance optimale (+1% à +4%). Le train avant tire légèrement le tracteur, garantissant une direction précise et préservant la boîte de transfert.
+          </div>
+        </div>
+
+        <!-- Calculator 2: Tassement des Sols & Empreinte IF / VF -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-euro-navy text-euro-yellow flex items-center justify-center font-bold">
+                  <i class="fa-solid fa-seedling"></i>
+                </span>
+                <div>
+                  <h3 class="font-extrabold text-euro-navy text-base">Tassement des Sols & Empreinte IF / VF</h3>
+                  <p class="text-xs text-slate-500">Impact agronomique selon la charge essieu et la technologie</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-euro-navy">Agronomie</span>
+            </div>
+
+            <div class="mb-4">
+              <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
+                <span>Charge à l'essieu arrière (Tonnes) :</span>
+                <span id="calc-soil-load-val" class="text-euro-navy font-black text-sm">8.5 Tonnes</span>
+              </div>
+              <input type="range" id="calc-soil-load" min="3" max="16" step="0.5" value="8.5" oninput="calculateSoilCompaction()" class="w-full" />
+            </div>
+
+            <!-- 3 Columns Comparison: STD vs IF vs VF -->
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              <!-- Standard -->
+              <div class="bg-red-50/70 border border-red-200 rounded-xl p-3">
+                <span class="inline-block text-[11px] font-extrabold bg-red-100 text-red-800 px-2 py-0.5 rounded-full mb-1">Standard (1.6 bar)</span>
+                <div class="my-2 flex justify-center">
+                  <div id="footprint-std" class="bg-slate-800 rounded-lg transition-all duration-300 flex items-center justify-center text-[10px] text-white font-bold" style="width: 54px; height: 64px;">
+                    2150 cm²
+                  </div>
+                </div>
+                <p class="text-xs font-bold text-slate-700">Compaction : <span id="depth-std" class="text-red-700 font-black">38 cm</span></p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Orniérage élevé</p>
+              </div>
+
+              <!-- IF -->
+              <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                <span class="inline-block text-[11px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full mb-1">Tech IF (1.2 bar)</span>
+                <div class="my-2 flex justify-center">
+                  <div id="footprint-if" class="bg-slate-800 rounded-lg transition-all duration-300 flex items-center justify-center text-[10px] text-white font-bold" style="width: 62px; height: 74px;">
+                    2580 cm²
+                  </div>
+                </div>
+                <p class="text-xs font-bold text-slate-700">Compaction : <span id="depth-if" class="text-amber-700 font-black">27 cm</span></p>
+                <p class="text-[10px] text-slate-500 mt-0.5">+20% empreinte</p>
+              </div>
+
+              <!-- VF -->
+              <div class="bg-emerald-50/80 border-2 border-emerald-400 rounded-xl p-3">
+                <span class="inline-block text-[11px] font-extrabold bg-emerald-600 text-white px-2 py-0.5 rounded-full mb-1">Tech VF (0.8 bar)</span>
+                <div class="my-2 flex justify-center">
+                  <div id="footprint-vf" class="bg-euro-navy rounded-lg transition-all duration-300 flex items-center justify-center text-[10px] text-euro-yellow font-bold" style="width: 72px; height: 84px;">
+                    3050 cm²
+                  </div>
+                </div>
+                <p class="text-xs font-bold text-slate-700">Compaction : <span id="depth-vf" class="text-emerald-700 font-black">18 cm</span></p>
+                <p class="text-[10px] text-emerald-700 font-semibold mt-0.5">+42% empreinte</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 text-xs p-3 rounded-xl bg-blue-50 border border-blue-200 text-euro-navy">
+            <strong>Bénéfice Agronomique VF :</strong> Préserve la macroporosité du sol, favorise l'enracinement et évite jusqu'à <strong>-12% de perte de rendement</strong> sur les passages de roue.
+          </div>
+        </div>
+
+        <!-- Calculator 3: Simulateur Économie de GNR & Patinage -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-euro-navy text-euro-yellow flex items-center justify-center font-bold">
+                  <i class="fa-solid fa-gas-pump"></i>
+                </span>
+                <div>
+                  <h3 class="font-extrabold text-euro-navy text-base">Simulateur Économie de GNR & Patinage</h3>
+                  <p class="text-xs text-slate-500">Impact financier du sur-gonflage et de l'usure des barrettes</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-euro-yellow text-euro-navy">ROI Exploitation</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Surface (ha/an)</label>
+                <input type="number" id="calc-gnr-ha" value="280" oninput="calculateGNR()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Conso moy. (L/ha)</label>
+                <input type="number" id="calc-gnr-lha" value="24" oninput="calculateGNR()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Prix GNR (€/L)</label>
+                <input type="number" step="0.05" id="calc-gnr-price" value="1.35" oninput="calculateGNR()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Patinage actuel (%)</label>
+                <input type="number" id="calc-gnr-slip" value="18" oninput="calculateGNR()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-red-600" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="bg-white p-3 rounded-xl border border-slate-200">
+                <span class="text-[11px] font-bold text-slate-500 block">Surconsommation actuelle</span>
+                <span id="gnr-waste-liters" class="text-lg font-black text-red-600">874 L / an</span>
+                <span class="text-[10px] text-slate-400 block">Au-delà du patinage optimal (8%)</span>
+              </div>
+              <div class="bg-white p-3 rounded-xl border border-slate-200">
+                <span class="text-[11px] font-bold text-slate-500 block">Gain potentiel Basse Pression VF</span>
+                <span id="gnr-saved-liters" class="text-lg font-black text-emerald-600">-685 L / an</span>
+                <span class="text-[10px] text-slate-400 block">+ gain de temps chantier</span>
+              </div>
+              <div class="bg-euro-navy text-white p-3 rounded-xl shadow-sm">
+                <span class="text-[11px] font-bold text-euro-yellow block">Économie Financière</span>
+                <span id="gnr-saved-euros" class="text-xl font-black text-white">925 € / an</span>
+                <span class="text-[10px] text-slate-300 block">Soit ~4 625 € sur 5 ans</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 text-xs text-slate-500 flex items-center justify-between">
+            <span><i class="fa-solid fa-circle-info text-euro-blue mr-1"></i> Plage de patinage optimale au travail du sol : <strong>6% à 10%</strong>.</span>
+          </div>
+        </div>
+
+        <!-- Calculator 4: Diagnostic Ripage & Géométrie -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-euro-navy text-euro-yellow flex items-center justify-center font-bold">
+                  <i class="fa-solid fa-ruler-combined"></i>
+                </span>
+                <div>
+                  <h3 class="font-extrabold text-euro-navy text-base">Diagnostic Ripage & Géométrie Essieu AV</h3>
+                  <p class="text-xs text-slate-500">Contrôle parallélisme et usure asymétrique des barrettes</p>
+                </div>
+              </div>
+              <span id="ripage-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">
+                À régler
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Ripage relevé (m/km)</label>
+                <input type="number" step="0.5" id="calc-ripage-val" value="8.5" oninput="calculateRipage()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+                <span class="text-[10px] text-slate-400">Tolérance : -5 à +5 m/km</span>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Écart Pincement (mm)</label>
+                <input type="number" step="1" id="calc-ripage-toe" value="11" oninput="calculateRipage()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-euro-navy" />
+                <span class="text-[10px] text-slate-400">Idéal 4RM : 0 à +4 mm</span>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Usure constatée</label>
+                <select id="calc-ripage-wear" onchange="calculateRipage()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-euro-dark bg-white">
+                  <option value="ext">Épaule extérieure (Pincement +)</option>
+                  <option value="int">Épaule intérieure (Ouverture -)</option>
+                  <option value="uniform">Usure uniforme</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="ripage-diagnosis-box" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1.5">
+              <p class="font-bold text-sm"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i> Excès de pincement détecté (+11 mm / 8.5 m/km)</p>
+              <p><strong>Conséquence :</strong> Usure prématurée en facettes sur l'extérieur des barrettes avant et surconsommation sur route (~15% de durée de vie perdue).</p>
+              <p><strong>Action Euromaster :</strong> Réglage des biellettes de direction + contrôle rotules et pivots d'essieu.</p>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-2 border-t border-slate-100 flex justify-end">
+            <button onclick="applyRipageActionToMachine()" class="text-xs font-bold bg-euro-navy hover:bg-euro-blue text-white px-3.5 py-2 rounded-xl transition">
+              + Ajouter "Contrôle parallélisme" au rapport
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: PARC & HISTORIQUE EXPLOITATION                                 -->
+    <!-- ===================================================================== -->
+    <section id="tab-fleet" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <h2 class="font-extrabold text-euro-navy text-lg">Parc Matériel de l'Exploitation & Audits Récents</h2>
+            <p class="text-xs text-slate-500">Sélectionnez un engin pré-enregistré pour charger son diagnostic complet ou démarrez un nouvel audit.</p>
+          </div>
+          <button onclick="createNewMachine()" class="bg-euro-yellow hover:bg-euro-yellowHover text-euro-navy font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i>
+            <span>Nouvel Engin à Inspecter</span>
+          </button>
+        </div>
+
+        <!-- Fleet Cards Grid -->
+        <div id="fleet-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: RAPPORT CLIENT & DEVIS D'INTERVENTION                          -->
+    <!-- ===================================================================== -->
+    <section id="tab-report" class="tab-panel hidden space-y-5">
+
+      <!-- Report Action Bar (Hidden on Print) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-euro-yellow text-euro-navy flex items-center justify-center font-black">
+            <i class="fa-solid fa-file-invoice"></i>
+          </span>
+          <div>
+            <h2 class="font-extrabold text-euro-navy text-base">Synthèse Client & Préconisations Terrain</h2>
+            <p class="text-xs text-slate-500">Document prêt à remettre à l'exploitant ou à exporter</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportReportJSON()" class="bg-slate-100 hover:bg-slate-200 text-euro-navy font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-code"></i>
+            <span>Export JSON</span>
+          </button>
+          <button onclick="exportReportCSV()" class="bg-slate-100 hover:bg-slate-200 text-euro-navy font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-csv"></i>
+            <span>Export CSV</span>
+          </button>
+          <button onclick="window.print()" class="bg-euro-navy hover:bg-euro-blue text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow transition flex items-center gap-2">
+            <i class="fa-solid fa-print text-euro-yellow"></i>
+            <span>Imprimer / PDF Client</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Report Sheet -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 print-card space-y-6">
+
+        <!-- Report Header -->
+        <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b-2 border-euro-navy">
+          <div>
+            <div class="inline-flex items-center gap-2 bg-euro-navy text-white px-3 py-1 rounded-lg font-black text-sm mb-2">
+              <span class="text-euro-yellow">EUROMASTER</span> • EXPERTISE AGRAIRE
+            </div>
+            <h1 class="text-xl sm:text-2xl font-black text-euro-dark">Compte-Rendu d'Inspection Pneumatique</h1>
+            <p id="rep-date" class="text-xs text-slate-500 mt-1">Date du diagnostic : 08/12/2026 • Technicien Centre Euromaster Agri</p>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 min-w-[230px]">
+            <div class="text-xs text-slate-500 font-semibold">Exploitation :</div>
+            <div id="rep-client-info" class="font-extrabold text-euro-navy text-sm">SCEA des Trois Chênes (EARL)</div>
+            <div class="text-xs text-slate-500 font-semibold mt-1.5">Matériel inspecté :</div>
+            <div id="rep-machine-info" class="font-bold text-euro-dark text-sm">John Deere 6R 185 • 3 450 h</div>
+            <div id="rep-usage-info" class="text-[11px] text-slate-500 mt-0.5">Usage : Mixte Champ / Route (50/50)</div>
+          </div>
+        </div>
+
+        <!-- KPI Summary Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+          <div class="rounded-xl p-4 border border-slate-200 bg-slate-50">
+            <span class="text-xs font-bold text-slate-500 block">Indice Santé Pneumatique</span>
+            <span id="rep-kpi-score" class="text-2xl font-black text-euro-navy mt-1 block">68 / 100</span>
+            <span id="rep-kpi-score-label" class="text-[11px] font-bold text-amber-600">Vigilance requise</span>
+          </div>
+          <div class="rounded-xl p-4 border border-slate-200 bg-slate-50">
+            <span class="text-xs font-bold text-slate-500 block">Économie GNR Estimée</span>
+            <span id="rep-kpi-gnr" class="text-2xl font-black text-emerald-600 mt-1 block">925 € / an</span>
+            <span class="text-[11px] text-slate-500">Optimisation pression & patinage</span>
+          </div>
+          <div class="rounded-xl p-4 border border-slate-200 bg-slate-50">
+            <span class="text-xs font-bold text-slate-500 block">Préservation des Sols</span>
+            <span id="rep-kpi-soil" class="text-lg font-black text-euro-navy mt-1 block">-45% Tassement</span>
+            <span class="text-[11px] text-slate-500">Passage en basse pression IF/VF</span>
+          </div>
+          <div class="rounded-xl p-4 border border-slate-200 bg-slate-50">
+            <span class="text-xs font-bold text-slate-500 block">Prépondérance 4RM</span>
+            <span id="rep-kpi-prep" class="text-lg font-black text-euro-navy mt-1 block">+2.43 %</span>
+            <span id="rep-kpi-prep-status" class="text-[11px] font-bold text-emerald-600">Cinématique conforme</span>
+          </div>
+        </div>
+
+        <!-- Detailed Axle Table -->
+        <div>
+          <h3 class="font-extrabold text-euro-navy text-sm uppercase tracking-wider mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-table-list text-euro-blue"></i> Relevé Détaillé par Position & Préconisations Pression
+          </h3>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-euro-navy text-white">
+                  <th class="py-2.5 px-3 font-bold">Position</th>
+                  <th class="py-2.5 px-3 font-bold">Dimension & Tech</th>
+                  <th class="py-2.5 px-3 font-bold">Barrettes</th>
+                  <th class="py-2.5 px-3 font-bold">Pression Relevée</th>
+                  <th class="py-2.5 px-3 font-bold bg-emerald-800">Préco Champ</th>
+                  <th class="py-2.5 px-3 font-bold bg-blue-900">Préco Route</th>
+                  <th class="py-2.5 px-3 font-bold">Observations & Actions</th>
+                </tr>
+              </thead>
+              <tbody id="report-wheels-tbody" class="divide-y divide-slate-200">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Intervention Plan & Quote Estimation -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <h4 class="font-extrabold text-euro-navy text-sm mb-2.5 flex items-center gap-2">
+              <i class="fa-solid fa-screwdriver-wrench text-euro-blue"></i> Plan d'Intervention Recommandé
+            </h4>
+            <ul id="report-actions-list" class="space-y-2 text-xs text-slate-700">
+              <!-- Populated dynamically -->
+            </ul>
+          </div>
+
+          <div class="bg-euro-navy text-white rounded-xl p-4 flex flex-col justify-between">
+            <div>
+              <h4 class="font-extrabold text-euro-yellow text-sm mb-1">Conseil d'Expert Euromaster</h4>
+              <p class="text-xs text-slate-200 leading-relaxed">
+                L'ajustement des pressions entre les travaux des champs (basse pression) et les transports routiers permet d'augmenter la longévité de vos pneumatiques de <strong>+20%</strong> tout en limitant le tassement de vos parcelles. Nos unités mobiles agri interviennent directement sur votre exploitation (lestage eau, réparation à chaud, géométrie).
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-700 flex items-center justify-between text-xs">
+              <span class="text-slate-300">Visa Technicien Euromaster :</span>
+              <span class="font-bold text-euro-yellow">Validé Terrain ✓</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-3 px-4 sm:px-6 text-center text-xs text-slate-500 no-print">
+    Euromaster Scan Agraire • Outil d'aide au diagnostic pneumatique agricole (IF/VF, Basse Pression, Prépondérance & Bilan GNR)
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                            -->
+  <!-- ======================================================================= -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. REFERENCE DATA & PRESETS
+    // -------------------------------------------------------------------------
+    const DEFECT_OPTIONS = [
+      { id: 'conforme', label: 'Conforme / RAS', severity: 'ok' },
+      { id: 'chaumes', label: 'Arrachement chaumes', severity: 'warn' },
+      { id: 'coupure_flanc', label: 'Coupure flanc / toile', severity: 'crit' },
+      { id: 'craquelures', label: 'Craquelures ozone', severity: 'warn' },
+      { id: 'ripage', label: 'Usure facettes / Ripage', severity: 'warn' },
+      { id: 'corps_etranger', label: 'Corps étranger / Hernie', severity: 'crit' }
+    ];
+
+    const ACTION_OPTIONS = [
+      'Ajustement pression basse pression',
+      'Réparation à chaud atelier',
+      'Permutation essieu / droite-gauche',
+      'Remplacement par pneu VF basse pression',
+      'Contrôle parallélisme & ripage',
+      'Lestage à l\'eau / masses'
+    ];
+
+    const OCR_PRESETS = [
+      {
+        label: 'Michelin Axiobib 2 — 600/70 R30 158D VF',
+        brand: 'Michelin Axiobib 2',
+        size: '600/70 R30 158D',
+        tech: 'VF',
+        pressureTarget: 0.90,
+        lugNew: 56
+      },
+      {
+        label: 'Michelin Axiobib 2 — 710/70 R42 173D VF',
+        brand: 'Michelin Axiobib 2',
+        size: '710/70 R42 173D',
+        tech: 'VF',
+        pressureTarget: 0.85,
+        lugNew: 64
+      },
+      {
+        label: 'Trelleborg TM1000 ProgressiveTraction — 650/65 R42 IF',
+        brand: 'Trelleborg TM1000 PT',
+        size: '650/65 R42 165D',
+        tech: 'IF',
+        pressureTarget: 1.15,
+        lugNew: 60
+      },
+      {
+        label: 'BKT Agrimax V-Flecto — 800/70 R38 184D VF (Moissonneuse)',
+        brand: 'BKT Agrimax V-Flecto',
+        size: '800/70 R38 184D',
+        tech: 'VF',
+        pressureTarget: 1.40,
+        lugNew: 62
+      },
+      {
+        label: 'Alliance Agri Star II — 560/60 R22.5 161D (Remorque)',
+        brand: 'Alliance Agri Star II',
+        size: '560/60 R22.5 161D',
+        tech: 'STD',
+        pressureTarget: 2.80,
+        lugNew: 28
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 2. PRE-LOADED REALISTIC FLEET (3 MACHINES)
+    // -------------------------------------------------------------------------
+    let fleet = [
+      {
+        id: 'mach-1',
+        clientName: 'SCEA des Trois Chênes',
+        clientType: 'EARL',
+        type: 'tracteur',
+        subConfig: 'standard',
+        model: 'John Deere 6R 185',
+        hours: 3450,
+        usage: 'Mixte Champ / Route (50/50)',
+        lastAudit: '08/12/2026',
+        prepData: { circAv: 4720, circAr: 6240, ratio: 1.385 }, // Gives ~ +4.7% warning
+        wheels: [
+          {
+            id: 'AVG', name: 'Avant Gauche', axle: 'Essieu Avant (Directeur)',
+            brand: 'Trelleborg TM800', size: '540/65 R30 150D', tech: 'STD',
+            pressureMeasured: 1.85, pressureTarget: 1.20,
+            lugCurrent: 22, lugNew: 52,
+            defects: ['ripage', 'chaumes'],
+            actions: ['Ajustement pression basse pression', 'Contrôle parallélisme & ripage']
+          },
+          {
+            id: 'AVD', name: 'Avant Droit', axle: 'Essieu Avant (Directeur)',
+            brand: 'Trelleborg TM800', size: '540/65 R30 150D', tech: 'STD',
+            pressureMeasured: 1.80, pressureTarget: 1.20,
+            lugCurrent: 24, lugNew: 52,
+            defects: ['ripage'],
+            actions: ['Ajustement pression basse pression', 'Contrôle parallélisme & ripage']
+          },
+          {
+            id: 'ARG', name: 'Arrière Gauche', axle: 'Essieu Arrière (Moteur)',
+            brand: 'Michelin Multibib', size: '650/65 R42 158D', tech: 'STD',
+            pressureMeasured: 1.75, pressureTarget: 1.15,
+            lugCurrent: 38, lugNew: 58,
+            defects: ['conforme'],
+            actions: ['Ajustement pression basse pression', 'Remplacement par pneu VF basse pression']
+          },
+          {
+            id: 'ARD', name: 'Arrière Droit', axle: 'Essieu Arrière (Moteur)',
+            brand: 'Michelin Multibib', size: '650/65 R42 158D', tech: 'STD',
+            pressureMeasured: 1.70, pressureTarget: 1.15,
+            lugCurrent: 37, lugNew: 58,
+            defects: ['chaumes'],
+            actions: ['Ajustement pression basse pression']
+          }
+        ]
+      },
+      {
+        id: 'mach-2',
+        clientName: 'ETA Agri-Services Beauce',
+        clientType: 'ETA',
+        type: 'moissonneuse',
+        subConfig: 'standard',
+        model: 'Claas Lexion 760',
+        hours: 2180,
+        usage: 'Récolte forte charge',
+        lastAudit: '05/12/2026',
+        prepData: { circAv: 4790, circAr: 6220, ratio: 1.330 },
+        wheels: [
+          {
+            id: 'AVG', name: 'Avant Gauche (Porteur)', axle: 'Essieu Avant Forte Charge',
+            brand: 'Michelin CerexBib 2', size: '800/70 R38 184D', tech: 'VF',
+            pressureMeasured: 1.50, pressureTarget: 1.45,
+            lugCurrent: 46, lugNew: 60,
+            defects: ['chaumes'],
+            actions: ['Ajustement pression basse pression']
+          },
+          {
+            id: 'AVD', name: 'Avant Droit (Porteur)', axle: 'Essieu Avant Forte Charge',
+            brand: 'Michelin CerexBib 2', size: '800/70 R38 184D', tech: 'VF',
+            pressureMeasured: 0.95, pressureTarget: 1.45,
+            lugCurrent: 45, lugNew: 60,
+            defects: ['coupure_flanc'],
+            actions: ['Réparation à chaud atelier']
+          },
+          {
+            id: 'ARG', name: 'Arrière Gauche (Directeur)', axle: 'Essieu Arrière Directeur',
+            brand: 'Trelleborg TM3000', size: '500/85 R24 167A8', tech: 'IF',
+            pressureMeasured: 1.80, pressureTarget: 1.80,
+            lugCurrent: 34, lugNew: 46,
+            defects: ['conforme'],
+            actions: []
+          },
+          {
+            id: 'ARD', name: 'Arrière Droit (Directeur)', axle: 'Essieu Arrière Directeur',
+            brand: 'Trelleborg TM3000', size: '500/85 R24 167A8', tech: 'IF',
+            pressureMeasured: 1.75, pressureTarget: 1.80,
+            lugCurrent: 33, lugNew: 46,
+            defects: ['craquelures'],
+            actions: []
+          }
+        ]
+      },
+      {
+        id: 'mach-3',
+        clientName: 'CUMA de la Vallée Verte',
+        clientType: 'CUMA',
+        type: 'remorque',
+        subConfig: 'tridem',
+        model: 'Joskin Trans-Space 8000',
+        hours: 1120,
+        usage: 'Transport routier intensif',
+        lastAudit: '02/12/2026',
+        prepData: { circAv: 4790, circAr: 6220, ratio: 1.330 },
+        wheels: [
+          {
+            id: 'E1G', name: 'Essieu 1 Gauche', axle: 'Essieu 1 (Avant)',
+            brand: 'BKT FL 630 Super', size: '600/55 R26.5 165D', tech: 'STD',
+            pressureMeasured: 3.10, pressureTarget: 3.20,
+            lugCurrent: 19, lugNew: 26,
+            defects: ['conforme'],
+            actions: []
+          },
+          {
+            id: 'E1D', name: 'Essieu 1 Droit', axle: 'Essieu 1 (Avant)',
+            brand: 'BKT FL 630 Super', size: '600/55 R26.5 165D', tech: 'STD',
+            pressureMeasured: 3.15, pressureTarget: 3.20,
+            lugCurrent: 19, lugNew: 26,
+            defects: ['conforme'],
+            actions: []
+          },
+          {
+            id: 'E2G', name: 'Essieu 2 Gauche', axle: 'Essieu 2 (Central)',
+            brand: 'BKT FL 630 Super', size: '600/55 R26.5 165D', tech: 'STD',
+            pressureMeasured: 2.10, pressureTarget: 3.20,
+            lugCurrent: 17, lugNew: 26,
+            defects: ['corps_etranger'],
+            actions: ['Réparation à chaud atelier']
+          },
+          {
+            id: 'E2D', name: 'Essieu 2 Droit', axle: 'Essieu 2 (Central)',
+            brand: 'BKT FL 630 Super', size: '600/55 R26.5 165D', tech: 'STD',
+            pressureMeasured: 3.20, pressureTarget: 3.20,
+            lugCurrent: 18, lugNew: 26,
+            defects: ['conforme'],
+            actions: []
+          },
+          {
+            id: 'E3G', name: 'Essieu 3 Gauche', axle: 'Essieu 3 (Suiveur)',
+            brand: 'BKT FL 630 Super', size: '600/55 R26.5 165D', tech: 'STD',
+            pressureMeasured: 3.00, pressureTarget: 3.20,
+            lugCurrent: 12, lugNew: 26,
+            defects: ['ripage'],
+            actions: ['Permutation essieu / droite-gauche']
+          },
+          {
+            id: 'E3D', name: 'Essieu 3 Droit', axle: 'Essieu 3 (Suiveur)',
+            brand: 'BKT FL 630 Super', size: '600/55 R26.5 165D', tech: 'STD',
+            pressureMeasured: 3.05, pressureTarget: 3.20,
+            lugCurrent: 13, lugNew: 26,
+            defects: ['ripage'],
+            actions: ['Permutation essieu / droite-gauche']
+          }
+        ]
+      }
+    ];
+
+    // Active Application State
+    let activeMachineId = 'mach-1';
+    let selectedWheelId = 'AVG';
+
+    function getActiveMachine() {
+      return fleet.find(m => m.id === activeMachineId) || fleet[0];
+    }
+
+    function getSelectedWheel() {
+      const m = getActiveMachine();
+      return m.wheels.find(w => w.id === selectedWheelId) || m.wheels[0];
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. HEALTH & STATUS EVALUATION ENGINE
+    // -------------------------------------------------------------------------
+    function evaluateWheelStatus(w) {
+      const wearPct = Math.max(0, Math.min(100, Math.round((w.lugCurrent / w.lugNew) * 100)));
+      const pDiff = +(w.pressureMeasured - w.pressureTarget).toFixed(2);
+      const absDiff = Math.abs(pDiff);
+
+      let severity = 'ok'; // 'ok' | 'warn' | 'crit'
+      let reasons = [];
+
+      // Critical checks
+      if (w.defects.includes('coupure_flanc') || w.defects.includes('corps_etranger')) {
+        severity = 'crit';
+        reasons.push('Avarie structurelle flanc/carcasse');
+      }
+      if (pDiff <= -0.45) {
+        severity = 'crit';
+        reasons.push('Sous-gonflage critique (risque déjantage)');
+      }
+      if (wearPct < 20 || w.lugCurrent < 12) {
+        severity = 'crit';
+        reasons.push('Barrettes en fin de vie');
+      }
+
+      // Warning checks (if not already critical)
+      if (severity !== 'crit') {
+        if (absDiff >= 0.25) {
+          severity = 'warn';
+          reasons.push(pDiff > 0 ? 'Sur-gonflage (tassement sol)' : 'Sous-gonflage modéré');
+        }
+        if (wearPct < 35 || w.lugCurrent < 18) {
+          severity = 'warn';
+          reasons.push('Usure avancée (perte traction)');
+        }
+        if (w.defects.some(d => d !== 'conforme')) {
+          severity = 'warn';
+          reasons.push('Anomalie visuelle relevée');
+        }
+      }
+
+      return { severity, wearPct, pDiff, reasons };
+    }
+
+    function computeMachineScore(machine) {
+      if (!machine.wheels.length) return 100;
+      let total = 0;
+      machine.wheels.forEach(w => {
+        const st = evaluateWheelStatus(w);
+        if (st.severity === 'ok') total += 100;
+        else if (st.severity === 'warn') total += 65;
+        else total += 25;
+      });
+      return Math.round(total / machine.wheels.length);
+    }
+
+    function getStatusColorHex(severity) {
+      if (severity === 'ok') return '#10B981';
+      if (severity === 'warn') return '#F59E0B';
+      return '#EF4444';
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. TAB NAVIGATION & TOASTS
+    // -------------------------------------------------------------------------
+    function switchTab(tabKey) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabKey}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('border-euro-yellow', 'text-euro-yellow', 'font-bold');
+        btn.classList.add('border-transparent', 'text-slate-300', 'font-semibold');
+      });
+      const activeBtn = document.getElementById(`nav-${tabKey}`);
+      activeBtn.classList.remove('border-transparent', 'text-slate-300', 'font-semibold');
+      activeBtn.classList.add('border-euro-yellow', 'text-euro-yellow', 'font-bold');
+
+      if (tabKey === 'fleet') renderFleetCards();
+      if (tabKey === 'report') renderReport();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-euro-navy border-euro-yellow text-white' : 'bg-amber-600 border-white text-white';
+      toast.className = `${bg} border-l-4 px-4 py-3 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2.5 pointer-events-auto transition-all duration-300`;
+      toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check text-euro-yellow' : 'fa-triangle-exclamation'} text-base"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. RENDER MACHINE HEADER, SVG CHASSIS & WHEEL FORM
+    // -------------------------------------------------------------------------
+    function loadMachineIntoUI(machineId) {
+      activeMachineId = machineId;
+      const m = getActiveMachine();
+      selectedWheelId = m.wheels[0].id;
+
+      document.getElementById('header-active-machine').textContent = m.model;
+      document.getElementById('input-client-name').value = m.clientName;
+      document.getElementById('input-client-type').value = m.clientType;
+      document.getElementById('input-machine-type').value = m.type;
+      document.getElementById('input-machine-model').value = m.model;
+      document.getElementById('input-machine-hours').value = m.hours;
+      document.getElementById('input-machine-usage').value = m.usage;
+
+      // Update subconfig options based on machine type
+      updateSubconfigDropdown(m);
+
+      // Sync preponderance calculator if machine has data
+      if (m.prepData) {
+        document.getElementById('calc-prep-circ-av').value = m.prepData.circAv;
+        document.getElementById('calc-prep-circ-ar').value = m.prepData.circAr;
+        document.getElementById('calc-prep-ratio').value = m.prepData.ratio;
+        calculatePreponderance();
+      }
+
+      refreshInspectionView();
+    }
+
+    function updateSubconfigDropdown(m) {
+      const sel = document.getElementById('input-machine-subconfig');
+      const lbl = document.getElementById('subconfig-label');
+      if (m.type === 'tracteur') {
+        lbl.textContent = 'Configuration Monte';
+        sel.innerHTML = `
+          <option value="standard" ${m.subConfig === 'standard' ? 'selected' : ''}>Monte simple (4 roues)</option>
+          <option value="jumelage_ar" ${m.subConfig === 'jumelage_ar' ? 'selected' : ''}>Jumelage Arrière (6 roues)</option>
+        `;
+      } else if (m.type === 'remorque') {
+        lbl.textContent = 'Configuration Essieux Remorque';
+        sel.innerHTML = `
+          <option value="tandem" ${m.subConfig === 'tandem' ? 'selected' : ''}>Tandem (2 essieux / 4 roues)</option>
+          <option value="tridem" ${m.subConfig === 'tridem' ? 'selected' : ''}>Tridem (3 essieux / 6 roues)</option>
+        `;
+      } else {
+        lbl.textContent = 'Configuration Récolte';
+        sel.innerHTML = `
+          <option value="standard" selected>Essieu AV Porteur + AR Directeur</option>
+        `;
+      }
+    }
+
+    function updateMachineMeta() {
+      const m = getActiveMachine();
+      m.clientName = document.getElementById('input-client-name').value;
+      m.clientType = document.getElementById('input-client-type').value;
+      m.model = document.getElementById('input-machine-model').value;
+      m.hours = parseInt(document.getElementById('input-machine-hours').value) || 0;
+      m.usage = document.getElementById('input-machine-usage').value;
+      document.getElementById('header-active-machine').textContent = m.model || 'Engin sans nom';
+    }
+
+    function changeMachineType(newType) {
+      const m = getActiveMachine();
+      m.type = newType;
+      if (newType === 'tracteur') {
+        m.subConfig = 'standard';
+        m.wheels = [
+          { id: 'AVG', name: 'Avant Gauche', axle: 'Essieu Avant (Directeur)', brand: 'Michelin Axiobib 2', size: '600/70 R30 158D', tech: 'VF', pressureMeasured: 1.10, pressureTarget: 0.90, lugCurrent: 45, lugNew: 56, defects: ['conforme'], actions: ['Ajustement pression basse pression'] },
+          { id: 'AVD', name: 'Avant Droit', axle: 'Essieu Avant (Directeur)', brand: 'Michelin Axiobib 2', size: '600/70 R30 158D', tech: 'VF', pressureMeasured: 1.10, pressureTarget: 0.90, lugCurrent: 45, lugNew: 56, defects: ['conforme'], actions: ['Ajustement pression basse pression'] },
+          { id: 'ARG', name: 'Arrière Gauche', axle: 'Essieu Arrière (Moteur)', brand: 'Michelin Axiobib 2', size: '710/70 R42 173D', tech: 'VF', pressureMeasured: 1.05, pressureTarget: 0.85, lugCurrent: 52, lugNew: 64, defects: ['conforme'], actions: [] },
+          { id: 'ARD', name: 'Arrière Droit', axle: 'Essieu Arrière (Moteur)', brand: 'Michelin Axiobib 2', size: '710/70 R42 173D', tech: 'VF', pressureMeasured: 1.05, pressureTarget: 0.85, lugCurrent: 52, lugNew: 64, defects: ['conforme'], actions: [] }
+        ];
+      } else if (newType === 'moissonneuse') {
+        m.subConfig = 'standard';
+        m.wheels = [
+          { id: 'AVG', name: 'Avant Gauche (Porteur)', axle: 'Essieu Avant Forte Charge', brand: 'Michelin CerexBib 2', size: '800/70 R38 184D', tech: 'VF', pressureMeasured: 1.45, pressureTarget: 1.45, lugCurrent: 48, lugNew: 60, defects: ['conforme'], actions: [] },
+          { id: 'AVD', name: 'Avant Droit (Porteur)', axle: 'Essieu Avant Forte Charge', brand: 'Michelin CerexBib 2', size: '800/70 R38 184D', tech: 'VF', pressureMeasured: 1.45, pressureTarget: 1.45, lugCurrent: 48, lugNew: 60, defects: ['conforme'], actions: [] },
+          { id: 'ARG', name: 'Arrière Gauche (Directeur)', axle: 'Essieu Arrière Directeur', brand: 'Trelleborg TM3000', size: '500/85 R24 167A8', tech: 'IF', pressureMeasured: 1.80, pressureTarget: 1.80, lugCurrent: 36, lugNew: 46, defects: ['conforme'], actions: [] },
+          { id: 'ARD', name: 'Arrière Droit (Directeur)', axle: 'Essieu Arrière Directeur', brand: 'Trelleborg TM3000', size: '500/85 R24 167A8', tech: 'IF', pressureMeasured: 1.80, pressureTarget: 1.80, lugCurrent: 36, lugNew: 46, defects: ['conforme'], actions: [] }
+        ];
+      } else if (newType === 'remorque') {
+        m.subConfig = 'tandem';
+        m.wheels = [
+          { id: 'E1G', name: 'Essieu 1 Gauche', axle: 'Essieu 1 (Avant)', brand: 'Alliance Agri Star II', size: '560/60 R22.5 161D', tech: 'STD', pressureMeasured: 2.80, pressureTarget: 2.80, lugCurrent: 22, lugNew: 28, defects: ['conforme'], actions: [] },
+          { id: 'E1D', name: 'Essieu 1 Droit', axle: 'Essieu 1 (Avant)', brand: 'Alliance Agri Star II', size: '560/60 R22.5 161D', tech: 'STD', pressureMeasured: 2.80, pressureTarget: 2.80, lugCurrent: 22, lugNew: 28, defects: ['conforme'], actions: [] },
+          { id: 'E2G', name: 'Essieu 2 Gauche', axle: 'Essieu 2 (Arrière)', brand: 'Alliance Agri Star II', size: '560/60 R22.5 161D', tech: 'STD', pressureMeasured: 2.80, pressureTarget: 2.80, lugCurrent: 21, lugNew: 28, defects: ['conforme'], actions: [] },
+          { id: 'E3D', name: 'Essieu 2 Droit', axle: 'Essieu 2 (Arrière)', brand: 'Alliance Agri Star II', size: '560/60 R22.5 161D', tech: 'STD', pressureMeasured: 2.80, pressureTarget: 2.80, lugCurrent: 21, lugNew: 28, defects: ['conforme'], actions: [] }
+        ];
+      }
+      selectedWheelId = m.wheels[0].id;
+      updateSubconfigDropdown(m);
+      refreshInspectionView();
+    }
+
+    function changeSubConfig(sub) {
+      const m = getActiveMachine();
+      m.subConfig = sub;
+      if (m.type === 'tracteur') {
+        // Keep base 4 wheels, add or remove JUM_ARG / JUM_ARD
+        m.wheels = m.wheels.filter(w => !w.id.startsWith('JUM'));
+        if (sub === 'jumelage_ar') {
+          const baseArg = m.wheels.find(w => w.id === 'ARG') || m.wheels[2];
+          const baseArd = m.wheels.find(w => w.id === 'ARD') || m.wheels[3];
+          m.wheels.push(
+            { ...JSON.parse(JSON.stringify(baseArg)), id: 'JUM_G', name: 'Jumelage AR Gauche', axle: 'Jumelage Arrière Extérieur', pressureMeasured: 0.85, pressureTarget: 0.80 },
+            { ...JSON.parse(JSON.stringify(baseArd)), id: 'JUM_D', name: 'Jumelage AR Droit', axle: 'Jumelage Arrière Extérieur', pressureMeasured: 0.85, pressureTarget: 0.80 }
+          );
+        }
+      } else if (m.type === 'remorque') {
+        if (sub === 'tridem' && m.wheels.length < 6) {
+          m.wheels.push(
+            { id: 'E3G', name: 'Essieu 3 Gauche', axle: 'Essieu 3 (Suiveur)', brand: 'Alliance Agri Star II', size: '560/60 R22.5 161D', tech: 'STD', pressureMeasured: 2.80, pressureTarget: 2.80, lugCurrent: 21, lugNew: 28, defects: ['conforme'], actions: [] },
+            { id: 'E3D', name: 'Essieu 3 Droit', axle: 'Essieu 3 (Suiveur)', brand: 'Alliance Agri Star II', size: '560/60 R22.5 161D', tech: 'STD', pressureMeasured: 2.80, pressureTarget: 2.80, lugCurrent: 21, lugNew: 28, defects: ['conforme'], actions: [] }
+          );
+        } else if (sub === 'tandem' && m.wheels.length > 4) {
+          m.wheels = m.wheels.slice(0, 4);
+        }
+      }
+      if (!m.wheels.some(w => w.id === selectedWheelId)) {
+        selectedWheelId = m.wheels[0].id;
+      }
+      refreshInspectionView();
+    }
+
+    function refreshInspectionView() {
+      renderVehicleSVG();
+      renderQuickWheelPills();
+      renderSelectedWheelForm();
+      updateGlobalHealthBadge();
+    }
+
+    function updateGlobalHealthBadge() {
+      const m = getActiveMachine();
+      const score = computeMachineScore(m);
+      const badge = document.getElementById('global-health-badge');
+      if (score >= 85) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300';
+        badge.textContent = `${score} / 100 — Parc Conforme`;
+      } else if (score >= 55) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300';
+        badge.textContent = `${score} / 100 — À surveiller`;
+      } else {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-800 border border-red-300';
+        badge.textContent = `${score} / 100 — Intervention urgente`;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. DYNAMIC SVG CHASSIS RENDERER
+    // -------------------------------------------------------------------------
+    function renderVehicleSVG() {
+      const m = getActiveMachine();
+      const svg = document.getElementById('vehicle-svg');
+      let html = `
+        <!-- Direction Arrow Top -->
+        <g opacity="0.55">
+          <path d="M180 12 L170 26 L190 26 Z" fill="#002B5C"/>
+          <text x="180" y="39" text-anchor="middle" font-size="10" font-weight="800" fill="#002B5C" letter-spacing="1.5">AVANT</text>
+        </g>
+      `;
+
+      // Helper to draw a tire rectangle with tread ribs and status color
+      const drawWheel = (wheelId, x, y, w, h) => {
+        const wheel = m.wheels.find(item => item.id === wheelId);
+        if (!wheel) return '';
+        const st = evaluateWheelStatus(wheel);
+        const fill = getStatusColorHex(st.severity);
+        const isSelected = wheel.id === selectedWheelId;
+
+        return `
+          <g class="wheel-node" onclick="selectWheel('${wheel.id}')">
+            ${isSelected ? `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" rx="12" fill="none" stroke="#FFD100" class="wheel-selected-ring"/>` : ''}
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="#0B1E38" stroke-width="2.5"/>
+            <!-- Tire Tread Ribs -->
+            <line x1="${x + 4}" y1="${y + h*0.25}" x2="${x + w - 4}" y2="${y + h*0.25}" stroke="#0B1E38" stroke-width="2" opacity="0.35"/>
+            <line x1="${x + 4}" y1="${y + h*0.50}" x2="${x + w - 4}" y2="${y + h*0.50}" stroke="#0B1E38" stroke-width="2" opacity="0.35"/>
+            <line x1="${x + 4}" y1="${y + h*0.75}" x2="${x + w - 4}" y2="${y + h*0.75}" stroke="#0B1E38" stroke-width="2" opacity="0.35"/>
+            <!-- Label Pill -->
+            <rect x="${x + w/2 - 22}" y="${y + h/2 - 15}" width="44" height="30" rx="6" fill="#0B1E38" opacity="0.9"/>
+            <text x="${x + w/2}" y="${y + h/2 - 2}" text-anchor="middle" font-size="10" font-weight="800" fill="#FFD100">${wheel.id}</text>
+            <text x="${x + w/2}" y="${y + h/2 + 10}" text-anchor="middle" font-size="9" font-weight="700" fill="#FFFFFF">${wheel.pressureMeasured.toFixed(1)}b</text>
+          </g>
+        `;
+      };
+
+      if (m.type === 'tracteur') {
+        // Tractor Chassis & Cab
+        html += `
+          <!-- Front Axle Beam -->
+          <rect x="95" y="108" width="170" height="14" rx="4" fill="#64748B"/>
+          <!-- Rear Axle Beam -->
+          <rect x="85" y="295" width="190" height="20" rx="5" fill="#475569"/>
+          <!-- Engine Hood -->
+          <rect x="148" y="65" width="64" height="135" rx="14" fill="#002B5C" stroke="#0B1E38" stroke-width="2"/>
+          <rect x="158" y="75" width="44" height="22" rx="4" fill="#004A99"/>
+          <!-- Cab -->
+          <rect x="132" y="200" width="96" height="115" rx="16" fill="#1E293B" stroke="#0B1E38" stroke-width="2.5"/>
+          <rect x="142" y="210" width="76" height="90" rx="10" fill="#38BDF8" opacity="0.25"/>
+          <!-- Rear 3-Point Hitch -->
+          <path d="M155 320 L145 365 M205 320 L215 365 M145 365 L215 365" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+        `;
+        html += drawWheel('AVG', 64, 72, 42, 86);
+        html += drawWheel('AVD', 254, 72, 42, 86);
+        html += drawWheel('ARG', 62, 245, 52, 120);
+        html += drawWheel('ARD', 246, 245, 52, 120);
+
+        if (m.subConfig === 'jumelage_ar') {
+          html += drawWheel('JUM_G', 10, 252, 44, 106);
+          html += drawWheel('JUM_D', 306, 252, 44, 106);
+        }
+      } else if (m.type === 'moissonneuse') {
+        // Combine Harvester Chassis
+        html += `
+          <!-- Header / Barre de coupe -->
+          <rect x="55" y="52" width="250" height="24" rx="6" fill="#FFD100" stroke="#0B1E38" stroke-width="2"/>
+          <text x="180" y="68" text-anchor="middle" font-size="9" font-weight="900" fill="#0B1E38">COUPE / CUEILLEUR</text>
+          <!-- Feeder House -->
+          <rect x="145" y="76" width="70" height="35" fill="#475569"/>
+          <!-- Front Heavy Drive Axle -->
+          <rect x="85" y="145" width="190" height="20" rx="5" fill="#334155"/>
+          <!-- Main Body & Grain Tank -->
+          <rect x="122" y="110" width="116" height="235" rx="16" fill="#002B5C" stroke="#0B1E38" stroke-width="2.5"/>
+          <rect x="136" y="165" width="88" height="110" rx="10" fill="#004A99"/>
+          <text x="180" y="224" text-anchor="middle" font-size="10" font-weight="800" fill="#FFD100">TRÉMIE</text>
+          <!-- Rear Steering Axle -->
+          <rect x="102" y="315" width="156" height="14" rx="4" fill="#64748B"/>
+        `;
+        html += drawWheel('AVG', 58, 105, 54, 118);
+        html += drawWheel('AVD', 248, 105, 54, 118);
+        html += drawWheel('ARG', 74, 285, 40, 80);
+        html += drawWheel('ARD', 246, 285, 40, 80);
+      } else {
+        // Agricultural Trailer (Tandem or Tridem)
+        html += `
+          <!-- Drawbar / Flèche -->
+          <path d="M180 50 L155 120 L205 120 Z" fill="none" stroke="#475569" stroke-width="7" stroke-linejoin="round"/>
+          <circle cx="180" cy="48" r="7" fill="#FFD100" stroke="#0B1E38" stroke-width="2"/>
+          <!-- Trailer Bed / Benne -->
+          <rect x="115" y="120" width="130" height="265" rx="12" fill="#002B5C" stroke="#0B1E38" stroke-width="2.5"/>
+          <rect x="126" y="132" width="108" height="240" rx="8" fill="#004A99"/>
+        `;
+        if (m.subConfig === 'tridem') {
+          html += `
+            <rect x="88" y="182" width="184" height="12" fill="#64748B"/>
+            <rect x="88" y="254" width="184" height="12" fill="#64748B"/>
+            <rect x="88" y="326" width="184" height="12" fill="#64748B"/>
+          `;
+          html += drawWheel('E1G', 62, 156, 42, 62);
+          html += drawWheel('E1D', 256, 156, 42, 62);
+          html += drawWheel('E2G', 62, 228, 42, 62);
+          html += drawWheel('E2D', 256, 228, 42, 62);
+          html += drawWheel('E3G', 62, 300, 42, 62);
+          html += drawWheel('E3D', 256, 300, 42, 62);
+        } else {
+          html += `
+            <rect x="88" y="210" width="184" height="14" fill="#64748B"/>
+            <rect x="88" y="305" width="184" height="14" fill="#64748B"/>
+          `;
+          html += drawWheel('E1G', 62, 180, 44, 74);
+          html += drawWheel('E1D', 254, 180, 44, 74);
+          html += drawWheel('E2G', 62, 275, 44, 74);
+          html += drawWheel('E3D', 254, 275, 44, 74);
+        }
+      }
+
+      svg.innerHTML = html;
+    }
+
+    function renderQuickWheelPills() {
+      const m = getActiveMachine();
+      const container = document.getElementById('wheel-quick-pills');
+      container.innerHTML = m.wheels.map(w => {
+        const st = evaluateWheelStatus(w);
+        const dotColor = st.severity === 'ok' ? 'bg-emerald-500' : (st.severity === 'warn' ? 'bg-amber-500' : 'bg-red-500');
+        const activeClass = w.id === selectedWheelId
+          ? 'bg-euro-navy text-euro-yellow border-euro-navy shadow-sm'
+          : 'bg-slate-100 text-euro-dark border-slate-200 hover:bg-slate-200';
+        return `
+          <button onclick="selectWheel('${w.id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 ${activeClass}">
+            <span class="w-2 h-2 rounded-full ${dotColor}"></span>
+            <span>${w.id}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectWheel(wheelId) {
+      selectedWheelId = wheelId;
+      refreshInspectionView();
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. SELECTED WHEEL DIAGNOSTIC FORM RENDERER & UPDATERS
+    // -------------------------------------------------------------------------
+    function renderSelectedWheelForm() {
+      const w = getSelectedWheel();
+      const st = evaluateWheelStatus(w);
+
+      document.getElementById('selected-wheel-badge').textContent = w.id;
+      document.getElementById('selected-wheel-title').textContent = `${w.name} (${w.id})`;
+      document.getElementById('selected-wheel-subtitle').textContent = `${w.axle} • Relevé terrain`;
+
+      // Status Pill
+      const pill = document.getElementById('wheel-status-pill');
+      if (st.severity === 'ok') {
+        pill.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800';
+        pill.textContent = '✓ Conforme';
+      } else if (st.severity === 'warn') {
+        pill.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 text-amber-800';
+        pill.textContent = '⚠ À surveiller';
+      } else {
+        pill.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-red-100 text-red-800';
+        pill.textContent = '⛔ Critique';
+      }
+
+      // Brand & Size
+      document.getElementById('wheel-brand').value = w.brand;
+      document.getElementById('wheel-size').value = w.size;
+
+      // Tech Buttons
+      ['STD', 'IF', 'VF'].forEach(t => {
+        const btn = document.getElementById(`tech-btn-${t}`);
+        if (w.tech === t) {
+          btn.className = 'tech-btn py-1.5 rounded-lg text-xs font-extrabold bg-euro-navy text-euro-yellow shadow-sm';
+        } else {
+          btn.className = 'tech-btn py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-euro-navy';
+        }
+      });
+
+      // Pressures
+      document.getElementById('wheel-pressure-measured').value = w.pressureMeasured;
+      document.getElementById('wheel-pressure-target').value = w.pressureTarget;
+
+      const deltaBadge = document.getElementById('pressure-delta-badge');
+      const adviceBox = document.getElementById('pressure-advice-box');
+      const sign = st.pDiff > 0 ? '+' : '';
+
+      if (Math.abs(st.pDiff) < 0.15) {
+        deltaBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        deltaBadge.textContent = `${sign}${st.pDiff.toFixed(2)} bar (Optimal)`;
+        adviceBox.className = 'text-xs p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900';
+        adviceBox.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Pression adaptée à la charge champ. Empreinte optimale.`;
+      } else if (st.pDiff >= 0.15) {
+        deltaBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        deltaBadge.textContent = `${sign}${st.pDiff.toFixed(2)} bar (Sur-gonflé)`;
+        adviceBox.className = 'text-xs p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900';
+        adviceBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> Sur-gonflage : risque de tassement des sols, patinage et surconsommation de GNR.`;
+      } else {
+        deltaBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800';
+        deltaBadge.textContent = `${st.pDiff.toFixed(2)} bar (Sous-gonflé)`;
+        adviceBox.className = 'text-xs p-2 rounded-lg bg-red-50 border border-red-200 text-red-900';
+        adviceBox.innerHTML = `<i class="fa-solid fa-skull-crossbones mr-1"></i> Sous-gonflage : échauffement carcasse sur route et risque de rotation sur jante.`;
+      }
+
+      // Lug Height
+      document.getElementById('wheel-lug-slider').max = w.lugNew;
+      document.getElementById('wheel-lug-slider').value = w.lugCurrent;
+      document.getElementById('wheel-lug-input').value = w.lugCurrent;
+      document.getElementById('lug-new-ref').textContent = w.lugNew;
+
+      const lugBadge = document.getElementById('lug-percent-badge');
+      const lugBar = document.getElementById('lug-progress-bar');
+      lugBar.style.width = `${st.wearPct}%`;
+
+      if (st.wearPct >= 40) {
+        lugBadge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        lugBadge.textContent = `${st.wearPct}% restant`;
+        lugBar.className = 'bg-emerald-500 h-full transition-all duration-300';
+      } else if (st.wearPct >= 25) {
+        lugBadge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        lugBadge.textContent = `${st.wearPct}% — Perte traction`;
+        lugBar.className = 'bg-amber-500 h-full transition-all duration-300';
+      } else {
+        lugBadge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-red-100 text-red-800';
+        lugBadge.textContent = `${st.wearPct}% — À remplacer`;
+        lugBar.className = 'bg-red-500 h-full transition-all duration-300';
+      }
+
+      // Defects Checkboxes
+      const defectsGrid = document.getElementById('defects-checkbox-grid');
+      defectsGrid.innerHTML = DEFECT_OPTIONS.map(opt => {
+        const checked = w.defects.includes(opt.id);
+        let activeStyle = 'border-slate-200 bg-white text-slate-700';
+        if (checked) {
+          if (opt.severity === 'ok') activeStyle = 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold';
+          else if (opt.severity === 'warn') activeStyle = 'border-amber-500 bg-amber-50 text-amber-900 font-bold';
+          else activeStyle = 'border-red-500 bg-red-50 text-red-900 font-bold';
+        }
+        return `
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition select-none ${activeStyle}">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleWheelDefect('${opt.id}')" class="rounded text-euro-navy focus:ring-0" />
+            <span>${opt.label}</span>
+          </label>
+        `;
+      }).join('');
+
+      // Actions Checkboxes
+      const actionsGrid = document.getElementById('actions-checkbox-grid');
+      actionsGrid.innerHTML = ACTION_OPTIONS.map(act => {
+        const checked = w.actions.includes(act);
+        const activeStyle = checked
+          ? 'border-euro-navy bg-blue-50/70 text-euro-navy font-bold'
+          : 'border-slate-200 bg-white text-slate-600';
+        return `
+          <label class="flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition select-none ${activeStyle}">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleWheelAction(\`${act}\`)" class="rounded text-euro-navy focus:ring-0" />
+            <span>${act}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function updateCurrentWheel(field, value) {
+      const w = getSelectedWheel();
+      w[field] = value;
+      renderVehicleSVG();
+      renderQuickWheelPills();
+      renderSelectedWheelForm();
+      updateGlobalHealthBadge();
+    }
+
+    function setWheelTech(tech) {
+      const w = getSelectedWheel();
+      const oldTech = w.tech;
+      w.tech = tech;
+      // Automatically adjust target pressure hint if switching STD -> IF (-20%) or VF (-40%)
+      if (oldTech !== tech) {
+        if (tech === 'VF' && w.pressureTarget > 1.1) w.pressureTarget = +(w.pressureTarget * 0.65).toFixed(2);
+        if (tech === 'IF' && w.pressureTarget > 1.3) w.pressureTarget = +(w.pressureTarget * 0.80).toFixed(2);
+      }
+      refreshInspectionView();
+    }
+
+    function toggleWheelDefect(defectId) {
+      const w = getSelectedWheel();
+      if (defectId === 'conforme') {
+        w.defects = ['conforme'];
+      } else {
+        w.defects = w.defects.filter(d => d !== 'conforme');
+        if (w.defects.includes(defectId)) {
+          w.defects = w.defects.filter(d => d !== defectId);
+          if (w.defects.length === 0) w.defects = ['conforme'];
+        } else {
+          w.defects.push(defectId);
+        }
+      }
+      refreshInspectionView();
+    }
+
+    function toggleWheelAction(actionStr) {
+      const w = getSelectedWheel();
+      if (w.actions.includes(actionStr)) {
+        w.actions = w.actions.filter(a => a !== actionStr);
+      } else {
+        w.actions.push(actionStr);
+      }
+      renderSelectedWheelForm();
+    }
+
+    function copyToOppositeWheel() {
+      const m = getActiveMachine();
+      const w = getSelectedWheel();
+      // Find opposite wheel (G <-> D)
+      let oppId = null;
+      if (w.id.endsWith('G')) oppId = w.id.slice(0, -1) + 'D';
+      else if (w.id.endsWith('D')) oppId = w.id.slice(0, -1) + 'G';
+
+      const opp = m.wheels.find(item => item.id === oppId);
+      if (opp) {
+        opp.brand = w.brand;
+        opp.size = w.size;
+        opp.tech = w.tech;
+        opp.pressureTarget = w.pressureTarget;
+        opp.lugNew = w.lugNew;
+        refreshInspectionView();
+        showToast(`Paramètres copiés vers ${opp.name} (${opp.id})`);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. OCR SIMULATION MODAL
+    // -------------------------------------------------------------------------
+    function openOcrModal() {
+      const w = getSelectedWheel();
+      document.getElementById('ocr-target-wheel-label').textContent = `${w.name} (${w.id})`;
+      const list = document.getElementById('ocr-presets-list');
+      list.innerHTML = OCR_PRESETS.map((p, idx) => `
+        <button onclick="applyOcrPreset(${idx})" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-euro-navy hover:bg-blue-50/50 transition flex items-center justify-between group">
+          <div>
+            <div class="text-xs font-extrabold text-euro-navy group-hover:text-euro-blue">${p.label}</div>
+            <div class="text-[11px] text-slate-500">Carcasse ${p.tech} • Préco champ : ${p.pressureTarget.toFixed(2)} bar</div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-euro-navy"></i>
+        </button>
+      `).join('');
+      const modal = document.getElementById('ocr-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeOcrModal() {
+      const modal = document.getElementById('ocr-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function applyOcrPreset(idx) {
+      const preset = OCR_PRESETS[idx];
+      const w = getSelectedWheel();
+      w.brand = preset.brand;
+      w.size = preset.size;
+      w.tech = preset.tech;
+      w.pressureTarget = preset.pressureTarget;
+      w.lugNew = preset.lugNew;
+      if (w.lugCurrent > preset.lugNew) w.lugCurrent = preset.lugNew;
+
+      closeOcrModal();
+      refreshInspectionView();
+      showToast(`Flanc scanné : ${preset.size} (${preset.tech}) appliqué à ${w.id}`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. TECHNICAL CALCULATORS LOGIC
+    // -------------------------------------------------------------------------
+    function calculatePreponderance() {
+      const cAv = parseFloat(document.getElementById('calc-prep-circ-av').value) || 0;
+      const cAr = parseFloat(document.getElementById('calc-prep-circ-ar').value) || 1;
+      const r = parseFloat(document.getElementById('calc-prep-ratio').value) || 1;
+
+      // Formula: ((Circ_AV * Ratio) - Circ_AR) / Circ_AR * 100
+      const prep = (((cAv * r) - cAr) / cAr) * 100;
+      const formatted = `${prep >= 0 ? '+' : ''}${prep.toFixed(2)} %`;
+      document.getElementById('calc-prep-result').textContent = formatted;
+
+      // Save back to active machine
+      const m = getActiveMachine();
+      m.prepData = { circAv: cAv, circAr: cAr, ratio: r, result: prep };
+
+      // Map -3%..+8% to 0%..100%
+      const pct = Math.max(0, Math.min(100, ((prep + 3) / 11) * 100));
+      document.getElementById('calc-prep-needle').style.left = `${pct}%`;
+
+      const badge = document.getElementById('prep-status-badge');
+      const comment = document.getElementById('calc-prep-comment');
+
+      if (prep >= 1.0 && prep <= 4.0) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
+        badge.textContent = `Idéal (${formatted})`;
+        comment.className = 'text-xs p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900';
+        comment.innerHTML = `<strong>Diagnostic :</strong> Prépondérance optimale (+1,0% à +4,0%). Le train avant tire légèrement le tracteur, garantissant une direction précise et préservant la boîte de transfert.`;
+      } else if (prep < 0) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-800';
+        badge.textContent = `Freinage AV (${formatted})`;
+        comment.className = 'text-xs p-3 rounded-xl bg-red-50 border border-red-200 text-red-900';
+        comment.innerHTML = `<strong>Alerte Critique :</strong> Prépondérance négative (< 0%). Le train avant freine l'avancement : risque majeur de casse de pont avant / boîte de transfert et perte de traction.`;
+      } else if (prep > 5.0) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-red-100 text-red-800';
+        badge.textContent = `Excès (${formatted})`;
+        comment.className = 'text-xs p-3 rounded-xl bg-red-50 border border-red-200 text-red-900';
+        comment.innerHTML = `<strong>Alerte Critique :</strong> Prépondérance trop élevée (> +5%). Le train avant patine en permanence : usure accélérée des barrettes avant, ripage et surconsommation de GNR.`;
+      } else {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800';
+        badge.textContent = `Tolérance (${formatted})`;
+        comment.className = 'text-xs p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900';
+        comment.innerHTML = `<strong>Vigilance :</strong> Prépondérance en limite de tolérance. Vérifiez l'usure différentielle AV/AR et ajustez les pressions de gonflage pour optimiser le rayon sous charge.`;
+      }
+    }
+
+    function calculateSoilCompaction() {
+      const load = parseFloat(document.getElementById('calc-soil-load').value) || 8.5;
+      document.getElementById('calc-soil-load-val').textContent = `${load.toFixed(1)} Tonnes`;
+
+      // Realistic footprint (cm²) & compaction depth (cm) scaling
+      const areaStd = Math.round(1450 + load * 85);
+      const areaIf = Math.round(areaStd * 1.20);
+      const areaVf = Math.round(areaStd * 1.42);
+
+      const depthStd = Math.round(22 + load * 1.9);
+      const depthIf = Math.round(depthStd * 0.72);
+      const depthVf = Math.round(depthStd * 0.48);
+
+      document.getElementById('footprint-std').textContent = `${areaStd} cm²`;
+      document.getElementById('footprint-if').textContent = `${areaIf} cm²`;
+      document.getElementById('footprint-vf').textContent = `${areaVf} cm²`;
+
+      document.getElementById('depth-std').textContent = `${depthStd} cm`;
+      document.getElementById('depth-if').textContent = `${depthIf} cm`;
+      document.getElementById('depth-vf').textContent = `${depthVf} cm`;
+    }
+
+    function calculateGNR() {
+      const ha = parseFloat(document.getElementById('calc-gnr-ha').value) || 0;
+      const lha = parseFloat(document.getElementById('calc-gnr-lha').value) || 0;
+      const price = parseFloat(document.getElementById('calc-gnr-price').value) || 0;
+      const slip = parseFloat(document.getElementById('calc-gnr-slip').value) || 0;
+
+      const totalLiters = ha * lha;
+      // Excess slip above 8% optimal causes ~1.3% extra fuel consumption per % of slip
+      const excessSlip = Math.max(0, slip - 8);
+      const wasteLiters = Math.round(totalLiters * (excessSlip * 0.013));
+      const savedLiters = Math.round(wasteLiters * 0.78); // 78% recoverable via VF & proper pressure
+      const savedEuros = Math.round(savedLiters * price);
+
+      document.getElementById('gnr-waste-liters').textContent = `${wasteLiters.toLocaleString('fr-FR')} L / an`;
+      document.getElementById('gnr-saved-liters').textContent = `-${savedLiters.toLocaleString('fr-FR')} L / an`;
+      document.getElementById('gnr-saved-euros').textContent = `${savedEuros.toLocaleString('fr-FR')} € / an`;
+
+      return { savedLiters, savedEuros };
+    }
+
+    function calculateRipage() {
+      const rip = Math.abs(parseFloat(document.getElementById('calc-ripage-val').value) || 0);
+      const toe = parseFloat(document.getElementById('calc-ripage-toe').value) || 0;
+      const wear = document.getElementById('calc-ripage-wear').value;
+
+      const badge = document.getElementById('ripage-badge');
+      const box = document.getElementById('ripage-diagnosis-box');
+
+      if (rip <= 5 && toe >= 0 && toe <= 4 && wear === 'uniform') {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
+        badge.textContent = 'Conforme';
+        box.className = 'p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1';
+        box.innerHTML = `<p class="font-bold text-sm"><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Géométrie du train avant conforme</p><p>Aucun ripage anormal détecté. L'usure des barrettes est régulière.</p>`;
+      } else {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800';
+        badge.textContent = 'Hors tolérance';
+        const cause = wear === 'int' ? 'Excès d\'ouverture' : 'Excès de pincement';
+        box.className = 'p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1.5';
+        box.innerHTML = `
+          <p class="font-bold text-sm"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i> ${cause} détecté (${rip} m/km • écart ${toe} mm)</p>
+          <p><strong>Conséquence :</strong> Usure asymétrique en facettes sur les barrettes avant et surconsommation sur route (~15% de durée de vie perdue).</p>
+          <p><strong>Action Euromaster :</strong> Réglage des biellettes de direction + contrôle rotules et pivots d'essieu.</p>
+        `;
+      }
+    }
+
+    function applyRipageActionToMachine() {
+      const m = getActiveMachine();
+      const frontWheels = m.wheels.slice(0, 2);
+      frontWheels.forEach(w => {
+        if (!w.actions.includes('Contrôle parallélisme & ripage')) {
+          w.actions.push('Contrôle parallélisme & ripage');
+        }
+      });
+      refreshInspectionView();
+      showToast('Action "Contrôle parallélisme & ripage" ajoutée aux roues avant');
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. FLEET MANAGEMENT & SAVING
+    // -------------------------------------------------------------------------
+    function saveCurrentInspection() {
+      const m = getActiveMachine();
+      m.lastAudit = new Date().toLocaleDateString('fr-FR');
+      document.getElementById('fleet-count-badge').textContent = fleet.length;
+      showToast(`Diagnostic enregistré pour ${m.model} (${m.clientName})`);
+    }
+
+    function renderFleetCards() {
+      const grid = document.getElementById('fleet-cards-grid');
+      grid.innerHTML = fleet.map(m => {
+        const score = computeMachineScore(m);
+        const isCurrent = m.id === activeMachineId;
+        const icon = m.type === 'tracteur' ? 'fa-tractor' : (m.type === 'moissonneuse' ? 'fa-wheat-awn' : 'fa-trailer');
+        const scoreColor = score >= 85 ? 'bg-emerald-100 text-emerald-800' : (score >= 55 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800');
+
+        return `
+          <div class="rounded-2xl border-2 ${isCurrent ? 'border-euro-navy bg-blue-50/30' : 'border-slate-200 bg-white'} p-4 flex flex-col justify-between shadow-sm hover:shadow-md transition">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-10 h-10 rounded-xl bg-euro-navy text-euro-yellow flex items-center justify-center text-base">
+                    <i class="fa-solid ${icon}"></i>
+                  </div>
+                  <div>
+                    <span class="text-[11px] font-bold uppercase text-slate-400">${m.clientType} • ${m.type}</span>
+                    <h3 class="font-extrabold text-euro-navy text-base leading-tight">${m.model}</h3>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${scoreColor}">${score}/100</span>
+              </div>
+
+              <div class="space-y-1 text-xs text-slate-600 mb-4">
+                <p><i class="fa-solid fa-building-wheat w-4 text-slate-400"></i> <strong>${m.clientName}</strong></p>
+                <p><i class="fa-solid fa-clock w-4 text-slate-400"></i> ${m.hours.toLocaleString('fr-FR')} h • ${m.wheels.length} roues inspectées</p>
+                <p><i class="fa-solid fa-calendar-check w-4 text-slate-400"></i> Dernier relevé : ${m.lastAudit}</p>
+              </div>
+            </div>
+
+            <button onclick="selectFleetMachine('${m.id}')" class="w-full py-2.5 px-4 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-2 ${isCurrent ? 'bg-euro-yellow text-euro-navy' : 'bg-euro-navy hover:bg-euro-blue text-white'}">
+              <i class="fa-solid ${isCurrent ? 'fa-check' : 'fa-arrow-right-to-bracket'}"></i>
+              <span>${isCurrent ? 'Engin en cours d\'inspection' : 'Charger ce diagnostic'}</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectFleetMachine(id) {
+      loadMachineIntoUI(id);
+      switchTab('inspection');
+      showToast(`Engin chargé : ${getActiveMachine().model}`);
+    }
+
+    function createNewMachine() {
+      const newId = `mach-${Date.now()}`;
+      const newMachine = {
+        id: newId,
+        clientName: 'Nouvelle Exploitation Agri',
+        clientType: 'GAEC',
+        type: 'tracteur',
+        subConfig: 'standard',
+        model: 'Fendt 724 Vario Gen7',
+        hours: 1200,
+        usage: 'Mixte Champ / Route (50/50)',
+        lastAudit: new Date().toLocaleDateString('fr-FR'),
+        prepData: { circAv: 4790, circAr: 6220, ratio: 1.330 },
+        wheels: [
+          { id: 'AVG', name: 'Avant Gauche', axle: 'Essieu Avant (Directeur)', brand: 'Michelin Axiobib 2', size: '600/70 R30 158D', tech: 'VF', pressureMeasured: 1.00, pressureTarget: 0.90, lugCurrent: 50, lugNew: 56, defects: ['conforme'], actions: [] },
+          { id: 'AVD', name: 'Avant Droit', axle: 'Essieu Avant (Directeur)', brand: 'Michelin Axiobib 2', size: '600/70 R30 158D', tech: 'VF', pressureMeasured: 1.00, pressureTarget: 0.90, lugCurrent: 50, lugNew: 56, defects: ['conforme'], actions: [] },
+          { id: 'ARG', name: 'Arrière Gauche', axle: 'Essieu Arrière (Moteur)', brand: 'Michelin Axiobib 2', size: '710/70 R42 173D', tech: 'VF', pressureMeasured: 0.90, pressureTarget: 0.85, lugCurrent: 58, lugNew: 64, defects: ['conforme'], actions: [] },
+          { id: 'ARD', name: 'Arrière Droit', axle: 'Essieu Arrière (Moteur)', brand: 'Michelin Axiobib 2', size: '710/70 R42 173D', tech: 'VF', pressureMeasured: 0.90, pressureTarget: 0.85, lugCurrent: 58, lugNew: 64, defects: ['conforme'], actions: [] }
+        ]
+      };
+      fleet.unshift(newMachine);
+      document.getElementById('fleet-count-badge').textContent = fleet.length;
+      loadMachineIntoUI(newId);
+      switchTab('inspection');
+      showToast('Nouvelle fiche engin créée');
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. REPORT & EXPORT GENERATOR
+    // -------------------------------------------------------------------------
+    function renderReport() {
+      const m = getActiveMachine();
+      const score = computeMachineScore(m);
+      const gnr = calculateGNR();
+
+      document.getElementById('rep-date').textContent = `Date du diagnostic : ${m.lastAudit} • Centre Euromaster Activité Agraire`;
+      document.getElementById('rep-client-info').textContent = `${m.clientName} (${m.clientType})`;
+      document.getElementById('rep-machine-info').textContent = `${m.model} • ${m.hours.toLocaleString('fr-FR')} h`;
+      document.getElementById('rep-usage-info').textContent = `Usage : ${m.usage}`;
+
+      document.getElementById('rep-kpi-score').textContent = `${score} / 100`;
+      document.getElementById('rep-kpi-score-label').textContent = score >= 85 ? 'État optimal' : (score >= 55 ? 'Vigilance requise' : 'Action urgente');
+      document.getElementById('rep-kpi-gnr').textContent = `${gnr.savedEuros.toLocaleString('fr-FR')} € / an`;
+
+      const prepRes = document.getElementById('calc-prep-result').textContent;
+      document.getElementById('rep-kpi-prep').textContent = prepRes;
+      document.getElementById('rep-kpi-prep-status').textContent = document.getElementById('prep-status-badge').textContent;
+
+      // Wheels Table
+      const tbody = document.getElementById('report-wheels-tbody');
+      const allActionsSet = new Set();
+
+      tbody.innerHTML = m.wheels.map(w => {
+        const st = evaluateWheelStatus(w);
+        const roadPressure = +(w.pressureTarget + (w.tech === 'VF' ? 0.55 : 0.70)).toFixed(2);
+        const statusDot = st.severity === 'ok' ? 'bg-emerald-500' : (st.severity === 'warn' ? 'bg-amber-500' : 'bg-red-500');
+
+        const defectLabels = w.defects
+          .map(id => DEFECT_OPTIONS.find(o => o.id === id)?.label || id)
+          .join(', ');
+
+        w.actions.forEach(a => allActionsSet.add(`${w.id} : ${a}`));
+
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-extrabold text-euro-navy">
+              <span class="inline-block w-2.5 h-2.5 rounded-full ${statusDot} mr-1.5"></span>${w.id}
+            </td>
+            <td class="py-2.5 px-3">
+              <div class="font-bold text-euro-dark">${w.size} <span class="bg-slate-200 text-euro-navy text-[10px] px-1.5 py-0.5 rounded font-black">${w.tech}</span></div>
+              <div class="text-[11px] text-slate-500">${w.brand}</div>
+            </td>
+            <td class="py-2.5 px-3 font-bold">
+              ${w.lugCurrent} mm <span class="text-slate-400 font-normal">(${st.wearPct}%)</span>
+            </td>
+            <td class="py-2.5 px-3 font-extrabold ${Math.abs(st.pDiff) >= 0.25 ? 'text-amber-700' : 'text-slate-800'}">
+              ${w.pressureMeasured.toFixed(2)} bar
+            </td>
+            <td class="py-2.5 px-3 font-black text-emerald-700 bg-emerald-50/50">
+              ${w.pressureTarget.toFixed(2)} bar
+            </td>
+            <td class="py-2.5 px-3 font-bold text-euro-navy bg-blue-50/50">
+              ${roadPressure.toFixed(2)} bar
+            </td>
+            <td class="py-2.5 px-3 text-xs">
+              <div class="font-semibold text-slate-700">${defectLabels}</div>
+              ${w.actions.length ? `<div class="text-euro-blue font-bold mt-0.5">→ ${w.actions.join(' • ')}</div>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const actionsList = document.getElementById('report-actions-list');
+      if (allActionsSet.size === 0) {
+        actionsList.innerHTML = `<li class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1.5"></i> Aucune intervention corrective urgente requise. Maintenir le contrôle trimestriel des pressions.</li>`;
+      } else {
+        actionsList.innerHTML = Array.from(allActionsSet).map(item => `
+          <li class="flex items-start gap-2">
+            <i class="fa-solid fa-angle-right text-euro-blue mt-0.5"></i>
+            <span class="font-semibold">${item}</span>
+          </li>
+        `).join('');
+      }
+    }
+
+    function exportReportJSON() {
+      const m = getActiveMachine();
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(m, null, 2));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute("href", dataStr);
+      dlAnchor.setAttribute("download", `Euromaster_Scan_Agraire_${m.model.replace(/\s+/g, '_')}.json`);
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast('Export JSON téléchargé');
+    }
+
+    function exportReportCSV() {
+      const m = getActiveMachine();
+      const headers = ['Exploitation', 'Engin', 'Position', 'Marque', 'Dimension', 'Technologie', 'Pression_Relevee_bar', 'Preconisation_Champ_bar', 'Barrettes_mm', 'Barrettes_Neuf_mm', 'Actions'];
+      const rows = m.wheels.map(w => [
+        `"${m.clientName}"`,
+        `"${m.model}"`,
+        w.id,
+        `"${w.brand}"`,
+        `"${w.size}"`,
+        w.tech,
+        w.pressureMeasured,
+        w.pressureTarget,
+        w.lugCurrent,
+        w.lugNew,
+        `"${w.actions.join(' | ')}"`
+      ].join(';'));
+
+      const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(';'), ...rows].join('\n');
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute("href", encodeURI(csvContent));
+      dlAnchor.setAttribute("download", `Euromaster_Scan_Agraire_${m.model.replace(/\s+/g, '_')}.csv`);
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast('Export CSV téléchargé');
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. INITIALIZATION ON PAGE LOAD
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      loadMachineIntoUI('mach-1');
+      calculatePreponderance();
+      calculateSoilCompaction();
+      calculateGNR();
+      calculateRipage();
+    });
+  </script>
+</body>
+</html>
